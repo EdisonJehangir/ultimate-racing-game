@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d121a;
+    color: #f8fafc;
+    font-family: var(--font-sans);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-text-shadow {
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72), 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.hud-stroke {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 2px rgba(10, 14, 22, 0.65);
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.65);
+}
+
+/* Portrait-mode gentle prompt on narrow mobile screens only */
+@media (orientation: landscape) {
+  .portrait-hint {
+    display: none !important;
+  }
+}
+
+/* Touch controls visible on touch/small screens in landscape */
+.touch-controls-bar {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse), (max-width: 900px) {
+  .touch-controls-bar {
+    display: flex;
+  }
+  .desktop-controls-hint {
+    display: none;
+  }
+}
+
+@keyframes bonusFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.96);
+  }
+}
+
+.animate-bonus-float {
+  animation: bonusFloat 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Smooth button press feedback without backdrop-filter */
+.game-btn {
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.game-btn:active {
+  transform: scale(0.96);
+}
