@@ -810,3 +810,119 @@ export function createWaterNormalMap(anisotropy: number): THREE.CanvasTexture {
   ctx.putImageData(img, 0, 0);
   return finalizeTexture(c, false, anisotropy, 9, 14);
 }
+
+/**
+ * Generates soft radial headlight/taillight glare flare with subtle horizontal anamorphic streak.
+ */
+export function createHeadlightFlareTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  const half = size * 0.5;
+
+  // Soft outer halo
+  const halo = ctx.createRadialGradient(half, half, 2, half, half, half);
+  halo.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+  halo.addColorStop(0.18, 'rgba(255, 248, 228, 0.72)');
+  halo.addColorStop(0.45, 'rgba(255, 232, 190, 0.22)');
+  halo.addColorStop(1, 'rgba(255, 220, 160, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle horizontal lens flare streak
+  ctx.save();
+  ctx.translate(half, half);
+  ctx.scale(1, 0.13);
+  const streak = ctx.createRadialGradient(0, 0, 1, 0, 0, half);
+  streak.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+  streak.addColorStop(0.45, 'rgba(220, 238, 255, 0.3)');
+  streak.addColorStop(1, 'rgba(200, 225, 255, 0)');
+  ctx.fillStyle = streak;
+  ctx.beginPath();
+  ctx.arc(0, 0, half, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates soft tapered forward-projecting ground headlight light cone texture.
+ */
+export function createHeadlightBeamTexture(): THREE.CanvasTexture {
+  const w = 128;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, h, 0, 0);
+  grad.addColorStop(0.0, 'rgba(255, 248, 224, 0)');
+  grad.addColorStop(0.09, 'rgba(255, 246, 214, 0.72)');
+  grad.addColorStop(0.32, 'rgba(255, 244, 208, 0.34)');
+  grad.addColorStop(0.72, 'rgba(230, 238, 255, 0.09)');
+  grad.addColorStop(1.0, 'rgba(220, 232, 255, 0)');
+
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.4, h);
+  ctx.lineTo(w * 0.6, h);
+  ctx.lineTo(w * 0.96, 0);
+  ctx.lineTo(w * 0.04, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Soften lateral edges with smooth fade mask
+  ctx.globalCompositeOperation = 'destination-in';
+  const mask = ctx.createLinearGradient(0, 0, w, 0);
+  mask.addColorStop(0, 'rgba(0,0,0,0)');
+  mask.addColorStop(0.28, 'rgba(0,0,0,1)');
+  mask.addColorStop(0.72, 'rgba(0,0,0,1)');
+  mask.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, w, h);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Generates soft radial/elongated chassis underglow neon light pool for asphalt projection.
+ */
+export function createNeonUnderglowTexture(): THREE.CanvasTexture {
+  const w = 128;
+  const h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+  ctx.scale(0.88, 1.0);
+  const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, w * 0.68);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.68)');
+  grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.24)');
+  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(-w, -h, w * 2, h * 2);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+

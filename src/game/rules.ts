@@ -1,4 +1,4 @@
-import type { CarFinishPreset, TrafficEntityState } from './types';
+import type { CarFinishPreset, TimeOfDay, TrafficEntityState, WeatherType } from './types';
 
 export const ROAD_WIDTH = 16;
 export const HALF_ROAD = ROAD_WIDTH / 2;
@@ -18,6 +18,8 @@ export const PLAYER_MAX_X = HALF_ROAD - 1.55;
 
 export const COMBO_DURATION = 4.2;
 export const MAX_COMBO = 5;
+export const CHECKPOINT_INTERVAL_KM = 0.65;
+export const GRAVITY = 20.5;
 
 export const CAR_FINISHES: CarFinishPreset[] = [
   {
@@ -55,6 +57,24 @@ export const CAR_FINISHES: CarFinishPreset[] = [
     caliperHex: 0xe2e8f0,
     metalness: 0.82,
     roughness: 0.22,
+  },
+  {
+    id: 'emerald',
+    label: 'Emerald GT',
+    hex: 0x047857,
+    swatch: '#10b981',
+    caliperHex: 0xfbbf24,
+    metalness: 0.78,
+    roughness: 0.2,
+  },
+  {
+    id: 'stealth',
+    label: 'Stealth Matte',
+    hex: 0x1e293b,
+    swatch: '#334155',
+    caliperHex: 0xf43f5e,
+    metalness: 0.32,
+    roughness: 0.62,
   },
 ];
 
@@ -122,8 +142,64 @@ export function isNearMiss(
 }
 
 export function calculateNearMissBonus(combo: number, isBoosting: boolean): number {
-  const base = isBoosting ? 140 : 80;
+  const base = isBoosting ? 150 : 90;
   return Math.round(base * clamp(combo, 1, MAX_COMBO));
+}
+
+/**
+ * Computes responsive steering with fast direction reversal and subtle auto-counter-steer
+ * assist so keyboard and Android touch controls stay predictable and fun.
+ */
+export function stepSteeringAssist(
+  currentSteer: number,
+  rawInput: number,
+  slipAngle: number,
+  dt: number
+): number {
+  // Faster turn-in when actively steering, extra snap when reversing direction across center
+  if (rawInput !== 0) {
+    const isReversing = Math.sign(rawInput) !== Math.sign(currentSteer) && Math.abs(currentSteer) > 0.08;
+    const rate = isReversing ? 24 : 15.5;
+    return clamp(expDamp(currentSteer, rawInput, rate, dt), -1, 1);
+  }
+  // Auto-centering with gentle auto-counter-steer damping opposite residual drift slip
+  const counterTarget = clamp(-slipAngle * 1.35, -0.22, 0.22);
+  const settled = expDamp(currentSteer, counterTarget, 12.5, dt);
+  return Math.abs(settled) < 0.008 && Math.abs(slipAngle) < 0.008 ? 0 : settled;
+}
+
+/**
+ * Semi-implicit damped spring-mass step for realistic vertical suspension dip,
+ * road crest lift, and landing rebound bounce.
+ */
+export function stepSuspensionSpring(
+  y: number,
+  velY: number,
+  targetY: number,
+  stiffness: number,
+  damping: number,
+  dt: number
+): { y: number; velY: number } {
+  const force = (targetY - y) * stiffness - velY * damping;
+  const nextVel = velY + force * dt;
+  const nextY = clamp(y + nextVel * dt, -0.18, 0.24);
+  return { y: nextY, velY: clamp(nextVel, -3.5, 3.5) };
+}
+
+/**
+ * Rewards sustained clean high-speed drifts with combo-scaled bonus points and nitro refill.
+ */
+export function calculateDriftBonus(
+  driftDuration: number,
+  combo: number,
+  isBoosting: boolean
+): { points: number; nitroRefill: number } {
+  const capped = clamp(driftDuration, 0.4, 3.5);
+  const base = 55 + Math.round(capped * 85);
+  const boostMult = isBoosting ? 1.35 : 1.0;
+  const points = Math.round(base * boostMult * clamp(combo, 1, MAX_COMBO));
+  const nitroRefill = Math.round(clamp(10 + capped * 7.5, 10, 26));
+  return { points, nitroRefill };
 }
 
 /**
@@ -168,8 +244,81 @@ export function computeSpawnInterval(score: number, rngValue: number): number {
 /**
  * Calculates deterministic score step for a frame tick.
  */
-export function computeScoreStep(speed: number, dt: number, isBoosting: boolean, combo: number): number {
+export function computeScoreStep(
+  speed: number,
+  dt: number,
+  isBoosting: boolean,
+  combo: number,
+  routeMultiplier = 1.0
+): number {
   const boostMult = isBoosting ? 1.65 : 1.0;
   const comboMult = 1 + (clamp(combo, 1, MAX_COMBO) - 1) * 0.12;
-  return speed * dt * boostMult * comboMult;
+  return speed * dt * boostMult * comboMult * routeMultiplier;
 }
+
+/**
+ * Weather grip factor affecting steering response, drift slip persistence, and braking.
+ */
+export function getWeatherGripMultiplier(weather: WeatherType): number {
+  if (weather === 'storm') return 0.66;
+  if (weather === 'rain') return 0.8;
+  return 1.0;
+}
+
+const CHECKPOINT_CYCLE: ReadonlyArray<{ timeOfDay: TimeOfDay; weather: WeatherType; label: string }> = [
+  { timeOfDay: 'twilight', weather: 'rain', label: 'TWILIGHT RAIN' },
+  { timeOfDay: 'twilight', weather: 'storm', label: 'NIGHT STORM' },
+  { timeOfDay: 'daylight', weather: 'clear', label: 'CLEAR MORNING' },
+  { timeOfDay: 'daylight', weather: 'rain', label: 'COASTAL RAIN' },
+  { timeOfDay: 'golden', weather: 'clear', label: 'GOLDEN SUNSET' },
+];
+
+export function getNextCheckpointCondition(checkpointIndex: number): {
+  timeOfDay: TimeOfDay;
+  weather: WeatherType;
+  label: string;
+} {
+  const idx = Math.max(0, checkpointIndex - 1) % CHECKPOINT_CYCLE.length;
+  return CHECKPOINT_CYCLE[idx];
+}
+
+/**
+ * Pure check verifying whether an AI traffic car can safely signal & change into targetLane
+ * without clipping another car or unfairly cutting right in front of the player.
+ */
+export function canTrafficChangeLane(
+  carZ: number,
+  targetLane: number,
+  traffic: ReadonlyArray<Pick<TrafficEntityState, 'laneIdx' | 'z' | 'halfL'>>,
+  playerLaneZ = 0
+): boolean {
+  if (targetLane < 0 || targetLane >= LANE_CENTERS.length) return false;
+  // Never initiate an unfair lane cut close to the player car
+  if (Math.abs(carZ - playerLaneZ) < 28) return false;
+  for (let i = 0; i < traffic.length; i++) {
+    const other = traffic[i];
+    if (other.laneIdx !== targetLane) continue;
+    const minGap = Math.max(18, other.halfL * 2 + 12);
+    if (Math.abs(other.z - carZ) < minGap) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Steps airborne vertical physics off highway launch ramps.
+ */
+export function stepAirbornePhysics(
+  height: number,
+  velY: number,
+  dt: number
+): { height: number; velY: number; landed: boolean; impactVel: number } {
+  const nextVel = velY - GRAVITY * dt;
+  const nextHeight = height + nextVel * dt;
+  if (nextHeight <= 0) {
+    return { height: 0, velY: 0, landed: height > 0.02, impactVel: nextVel };
+  }
+  return { height: nextHeight, velY: nextVel, landed: false, impactVel: 0 };
+}
+

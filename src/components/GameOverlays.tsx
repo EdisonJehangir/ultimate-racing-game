@@ -5,6 +5,8 @@ interface PauseModalProps {
   timeOfDay: TimeOfDay;
   carFinish: CarFinishId;
   onResume: () => void;
+  onPhotoMode: () => void;
+  onOpenGarage: () => void;
   onRestart: () => void;
   onTitle: () => void;
   onSelectTime: (tod: TimeOfDay) => void;
@@ -21,6 +23,8 @@ export function PauseModal({
   timeOfDay,
   carFinish,
   onResume,
+  onPhotoMode,
+  onOpenGarage,
   onRestart,
   onTitle,
   onSelectTime,
@@ -64,7 +68,7 @@ export function PauseModal({
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-slate-300">Paint</span>
             <div className="flex items-center gap-2">
-              {CAR_FINISHES.map((f) => (
+              {CAR_FINISHES.slice(0, 4).map((f) => (
                 <button
                   key={f.id}
                   type="button"
@@ -93,6 +97,22 @@ export function PauseModal({
           <div className="grid grid-cols-2 gap-2.5">
             <button
               type="button"
+              onClick={onOpenGarage}
+              className="game-btn py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-amber-300 font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
+            >
+              Garage
+            </button>
+            <button
+              type="button"
+              onClick={onPhotoMode}
+              className="game-btn py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-sky-300 font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
+            >
+              Photo Mode
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
               onClick={onRestart}
               className="game-btn py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-white font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
             >
@@ -114,11 +134,21 @@ export function PauseModal({
 
 interface GameOverModalProps {
   stats: RunStats;
+  claimableRewardsCount?: number;
   onRestart: () => void;
+  onOpenGarage: () => void;
+  onOpenRewards?: () => void;
   onTitle: () => void;
 }
 
-export function GameOverModal({ stats, onRestart, onTitle }: GameOverModalProps) {
+export function GameOverModal({
+  stats,
+  claimableRewardsCount = 0,
+  onRestart,
+  onOpenGarage,
+  onOpenRewards,
+  onTitle,
+}: GameOverModalProps) {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65">
       <div
@@ -131,11 +161,18 @@ export function GameOverModal({ stats, onRestart, onTitle }: GameOverModalProps)
           <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-wider text-white">
             CRASH
           </h2>
-          {stats.isNewBest && (
-            <span className="font-display text-xs font-bold tracking-widest uppercase text-amber-300">
-              New Best
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {stats.beatGhost && (
+              <span className="font-display text-[11px] font-bold tracking-widest uppercase text-cyan-300">
+                Ghost Beat
+              </span>
+            )}
+            {stats.isNewBest && (
+              <span className="font-display text-xs font-bold tracking-widest uppercase text-amber-300">
+                New Best
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-3 gap-3 py-4 border-y border-white/10">
@@ -149,10 +186,11 @@ export function GameOverModal({ stats, onRestart, onTitle }: GameOverModalProps)
           </div>
           <div>
             <div className="text-[10px] uppercase tracking-[0.16em] text-slate-400 font-semibold">
-              Best
+              Earned
             </div>
-            <div className="font-display text-2xl font-bold text-amber-300 tabular-nums mt-0.5">
-              {stats.bestScore}
+            <div className="font-display text-2xl font-bold text-emerald-300 tabular-nums mt-0.5">
+              +{stats.creditsEarned}
+              <span className="text-[10px] font-sans ml-0.5">CR</span>
             </div>
           </div>
           <div>
@@ -172,23 +210,44 @@ export function GameOverModal({ stats, onRestart, onTitle }: GameOverModalProps)
           </span>
           <span aria-hidden="true" className="text-slate-600">·</span>
           <span>
-            Near Misses <strong className="text-white tabular-nums">{stats.nearMisses}</strong>
+            Misses <strong className="text-white tabular-nums">{stats.nearMisses}</strong>
+          </span>
+          <span aria-hidden="true" className="text-slate-600">·</span>
+          <span>
+            Missions <strong className="text-amber-300 tabular-nums">{stats.missionsCompleted}</strong>
           </span>
         </div>
 
-        <div className="mt-6 flex gap-2.5">
+        {onOpenRewards && claimableRewardsCount > 0 && (
+          <button
+            type="button"
+            onClick={onOpenRewards}
+            className="game-btn mt-4 w-full py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-display text-xs font-bold tracking-wider uppercase cursor-pointer"
+          >
+            {claimableRewardsCount} Reward{claimableRewardsCount > 1 ? 's' : ''} Ready to Claim
+          </button>
+        )}
+
+        <div className="mt-4 flex gap-2">
           <button
             type="button"
             data-start="true"
             onClick={onRestart}
             className="game-btn flex-1 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-display text-sm font-bold tracking-widest uppercase cursor-pointer"
           >
-            Drive Again
+            Retry [R]
+          </button>
+          <button
+            type="button"
+            onClick={onOpenGarage}
+            className="game-btn px-4 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-400/30 text-amber-300 font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
+          >
+            Garage
           </button>
           <button
             type="button"
             onClick={onTitle}
-            className="game-btn px-5 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
+            className="game-btn px-4 py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 font-display text-xs font-semibold tracking-wider uppercase cursor-pointer"
           >
             Title
           </button>

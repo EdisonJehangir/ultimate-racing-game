@@ -13,7 +13,7 @@ import {
   createWaterNormalMap,
   fbm2D,
 } from './textures';
-import type { TimeOfDay } from './types';
+import type { TimeOfDay, WeatherType } from './types';
 
 export interface EnvironmentRig {
   roadTexture: THREE.CanvasTexture;
@@ -33,6 +33,7 @@ export interface EnvironmentRig {
   lampBulbMat: THREE.MeshBasicMaterial;
   buildingEmissiveMats: THREE.MeshStandardMaterial[];
   applyAtmosphere: (timeOfDay: TimeOfDay) => void;
+  applyWeather: (weather: WeatherType, timeOfDay: TimeOfDay) => void;
   scroll: (deltaZ: number) => void;
   updateWater: (dt: number) => void;
   dispose: () => void;
@@ -629,6 +630,41 @@ export function buildLandscapeEnvironment(
     }
   };
 
+  const applyWeather = (weather: WeatherType, timeOfDay: TimeOfDay) => {
+    if (weather === 'storm') {
+      roadMat.roughness = 0.2;
+      roadMat.metalness = 0.56;
+      roadMat.color.setHex(0xbcc6d4);
+      oceanMat.roughness = 0.12;
+      scene.fog = new THREE.FogExp2(
+        timeOfDay === 'daylight' ? 0x627080 : 0x182030,
+        0.0076
+      );
+      sunLight.intensity = timeOfDay === 'daylight' ? 1.15 : 0.72;
+      hemiLight.intensity = 0.62;
+      lampBulbMat.color.setHex(0xffdfa8);
+      buildingEmissiveMats.forEach((m) => { m.emissiveIntensity = Math.max(m.emissiveIntensity, 0.9); });
+    } else if (weather === 'rain') {
+      roadMat.roughness = 0.3;
+      roadMat.metalness = 0.42;
+      roadMat.color.setHex(0xd4dce6);
+      oceanMat.roughness = 0.14;
+      scene.fog = new THREE.FogExp2(
+        timeOfDay === 'daylight' ? 0x8ea6b8 : timeOfDay === 'golden' ? 0x9c8276 : 0x20273c,
+        0.006
+      );
+      sunLight.intensity = timeOfDay === 'daylight' ? 1.6 : timeOfDay === 'golden' ? 1.45 : 0.9;
+      hemiLight.intensity = 0.78;
+      lampBulbMat.color.setHex(0xffdfa8);
+    } else {
+      roadMat.roughness = 0.9;
+      roadMat.metalness = 0.1;
+      roadMat.color.setHex(0xffffff);
+      oceanMat.roughness = 0.18;
+      applyAtmosphere(timeOfDay);
+    }
+  };
+
   applyAtmosphere('golden');
 
   const scroll = (deltaZ: number) => {
@@ -696,6 +732,7 @@ export function buildLandscapeEnvironment(
     lampBulbMat,
     buildingEmissiveMats,
     applyAtmosphere,
+    applyWeather,
     scroll,
     updateWater,
     dispose() {
